@@ -13,7 +13,14 @@
   ready = startWasm().catch(() => status('The WASM editor could not load. Run the build script and serve the web directory.', true));
 
   function renderDifficulties() {
-    $('difficulties').innerHTML = state.difficulties.flatMap((character, ci) => character.zones_difficulty_info.map((zone, zi) => `<tr><th scope="row">${character.character_id}</th><td>${zone.zone_id}</td><td><input type="number" min="0" step="1" data-difficulty="${ci}:${zi}:selected" value="${zone.difficulty_selected_value}"></td><td><input type="number" min="0" step="1" data-difficulty="${ci}:${zi}:max" value="${zone.max_selectable_difficulty}"></td><td><input type="number" min="-1" step="1" data-difficulty="${ci}:${zi}:beaten_diff" value="${zone.max_difficulty_beaten.difficulty_value}"></td><td><input type="number" min="-1" step="1" data-difficulty="${ci}:${zi}:beaten_wave" value="${zone.max_difficulty_beaten.wave_number}"></td><td><input type="number" min="-1" step="1" data-difficulty="${ci}:${zi}:endless_diff" value="${zone.max_endless_wave_beaten.difficulty_value}"></td><td><input type="number" min="-1" step="1" data-difficulty="${ci}:${zi}:endless_wave" value="${zone.max_endless_wave_beaten.wave_number}"></td></tr>`)).join('');
+    const catalog = state.summary?.value?.catalog || {};
+    const charDisplay = catalog.character_display_names || {};
+    const zoneNames = catalog.zone_names || {};
+    $('difficulties').innerHTML = state.difficulties.flatMap((character, ci) => character.zones_difficulty_info.map((zone, zi) => {
+      const cName = charDisplay[character.character_id] ? `${charDisplay[character.character_id]} (${character.character_id})` : character.character_id;
+      const zName = zoneNames[String(zone.zone_id)] ? `${zone.zone_id} — ${zoneNames[String(zone.zone_id)]}` : zone.zone_id;
+      return `<tr><th scope="row">${cName}</th><td>${zName}</td><td><input type="number" min="0" step="1" data-difficulty="${ci}:${zi}:selected" value="${zone.difficulty_selected_value}"></td><td><input type="number" min="0" step="1" data-difficulty="${ci}:${zi}:max" value="${zone.max_selectable_difficulty}"></td><td><input type="number" min="-1" step="1" data-difficulty="${ci}:${zi}:beaten_diff" value="${zone.max_difficulty_beaten.difficulty_value}"></td><td><input type="number" min="-1" step="1" data-difficulty="${ci}:${zi}:beaten_wave" value="${zone.max_difficulty_beaten.wave_number}"></td><td><input type="number" min="-1" step="1" data-difficulty="${ci}:${zi}:endless_diff" value="${zone.max_endless_wave_beaten.difficulty_value}"></td><td><input type="number" min="-1" step="1" data-difficulty="${ci}:${zi}:endless_wave" value="${zone.max_endless_wave_beaten.wave_number}"></td></tr>`;
+    })).join('');
   }
 
   function syncDifficultiesFromDOM() {
@@ -51,6 +58,14 @@
     renderDifficulties();
   }
 
+  function renderCounterPreview(key, obj) {
+    const catalog = state.summary?.value?.catalog || {};
+    const names = catalog.names || {};
+    const entries = Object.entries(obj || {});
+    if (!entries.length) return 'No entries';
+    return entries.map(([id, count]) => `${names[id] ? `${names[id]} (${id})` : id}: ${count}`).join(' · ');
+  }
+
   function populateKnownCounters() {
     const catalog = state.summary.value.catalog;
     for (const key of Object.keys(counterLabels)) {
@@ -60,6 +75,8 @@
         if (!(id in current)) current[id] = 1;
       }
       field.value = JSON.stringify(current, null, 2);
+      const preview = document.querySelector(`[data-counter-preview="${key}"]`);
+      if (preview) preview.textContent = renderCounterPreview(key, current);
     }
   }
 
@@ -68,15 +85,25 @@
     state.difficulties = JSON.parse(JSON.stringify(doc.difficulties_unlocked));
     const totalLoaded = Object.values(counts).reduce((a, b) => a + b, 0);
     const totalKnown = Object.values(info.known_counts || {}).reduce((a, b) => a + b, 0);
+    const names = catalog?.names || {};
+    const rawIds = catalog?.internal_ids || {};
+    const zoneNames = catalog?.zone_names || {};
     $('summary').textContent = `Save version ${info.version} · ${totalLoaded} loaded / ${totalKnown} known unlock & challenge entries · ${info.difficulties} character difficulty records`;
     $('collections').innerHTML = Object.keys(labels).map(key => {
       const loadedSet = new Set(doc[key]);
       const knownIds = catalog?.collections?.[key] || [];
-      const allIds = [...new Set([...doc[key], ...knownIds])].sort((a, b) => a - b);
-      const charNames = key === 'characters_unlocked' ? (catalog?.character_names || {}) : {};
+      const labelFor = (id) => key === 'zones_unlocked' ? zoneNames[String(id)] : names[String(id)];
+      const allIds = [...new Set([...doc[key], ...knownIds])].sort((a, b) => {
+        if (key === 'zones_unlocked') return a - b;
+        const na = labelFor(a) || String(a), nb = labelFor(b) || String(b);
+        return na.localeCompare(nb, undefined, { numeric: true }) || (a - b);
+      });
       return `<div class="collection"><h3>${labels[key]}</h3><p>${loadedSet.size} / ${allIds.length} unlocked — toggle entries or select all known IDs</p><button type="button" data-action="all" data-key="${key}">Select all (${allIds.length})</button> <button type="button" class="secondary" data-action="none" data-key="${key}">Clear</button><div class="ids">${allIds.map((id, i) => {
-        const suffix = charNames[String(id)] ? ` (${charNames[String(id)].replace(/^character_/, '')})` : '';
-        return `<label title="${charNames[String(id)] || id}"><input type="checkbox" data-collection="${key}" data-id="${id}" data-index="${i}" ${loadedSet.has(id) ? 'checked' : ''}> ${id}${suffix}</label>`;
+        const name = labelFor(id);
+        const internal = rawIds[String(id)];
+        const text = name ? `${name} (${id})` : String(id);
+        const title = [name, internal, id].filter(Boolean).join(' · ');
+        return `<label title="${title}"><input type="checkbox" data-collection="${key}" data-id="${id}" data-index="${i}" ${loadedSet.has(id) ? 'checked' : ''}> ${text}</label>`;
       }).join('')}</div></div>`;
     }).join('');
     $('stats').innerHTML = Object.entries(info.stats).map(([key, value]) => typeof value === 'boolean'
@@ -84,7 +111,7 @@
       : `<label class="stat"><span>${statLabels[key] || key}</span><input type="number" min="0" step="1" value="${value}" data-stat="${key}"></label>`).join('');
     $('counters').innerHTML = Object.keys(counterLabels).map(key => {
       const knownLen = (catalog?.counter_ids?.[key] || []).length;
-      return `<label class="wide-field"><span>${counterLabels[key]} (${Object.keys(doc[key]).length} loaded / ${knownLen} known)</span><textarea rows="4" data-counter="${key}">${JSON.stringify(doc[key], null, 2)}</textarea></label>`;
+      return `<label class="wide-field"><span>${counterLabels[key]} (${Object.keys(doc[key]).length} loaded / ${knownLen} known)</span><textarea rows="4" data-counter="${key}">${JSON.stringify(doc[key], null, 2)}</textarea><div class="counter-preview" data-counter-preview="${key}">${renderCounterPreview(key, doc[key])}</div></label>`;
     }).join('');
     $('announcements').value = JSON.stringify(doc.read_announcements || [], null, 2);
     $('deactivated-update-data').value = JSON.stringify(doc.deactivated_update_data || [], null, 2);
@@ -120,6 +147,13 @@
   $('drop-zone').addEventListener('dragover', e => e.preventDefault());
   $('drop-zone').addEventListener('drop', e => { e.preventDefault(); e.dataTransfer.files[0] && load(e.dataTransfer.files[0]); });
   $('collections').addEventListener('click', e => { const button = e.target.closest('[data-action]'); if (!button) return; document.querySelectorAll(`[data-collection="${button.dataset.key}"]`).forEach(x => x.checked = button.dataset.action === 'all'); });
+  $('counters').addEventListener('input', e => {
+    const field = e.target.closest('[data-counter]');
+    if (!field) return;
+    const preview = document.querySelector(`[data-counter-preview="${field.dataset.counter}"]`);
+    if (!preview) return;
+    try { preview.textContent = renderCounterPreview(field.dataset.counter, JSON.parse(field.value || '{}')); } catch (_) {}
+  });
   $('populate-counters').addEventListener('click', () => { try { populateKnownCounters(); status('Added missing known counter IDs.'); } catch (error) { status(`Counter JSON error: ${error.message}`, true); } });
   $('populate-difficulties').addEventListener('click', () => { ensureKnownDifficulties(); status('Populated all 74 characters across 3 zones.'); });
   $('max-difficulties').addEventListener('click', () => { ensureKnownDifficulties(); state.difficulties.forEach(c => c.zones_difficulty_info.forEach(z => { if (z.max_selectable_difficulty < 5) z.max_selectable_difficulty = 5; })); renderDifficulties(); status('Unlocked maximum selectable difficulty (5) for all characters and zones.'); });

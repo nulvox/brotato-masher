@@ -32,11 +32,11 @@ func TestSummary(t *testing.T) {
 	expectedKnown := map[string]int{
 		"characters_unlocked":  74,
 		"consumables_unlocked": 3,
-		"items_unlocked":       265,
+		"items_unlocked":       294,
 		"upgrades_unlocked":    16,
-		"weapons_unlocked":     78,
+		"weapons_unlocked":     95,
 		"zones_unlocked":       3,
-		"challenges_completed": 103,
+		"challenges_completed": 154,
 	}
 	for k, want := range expectedKnown {
 		if knownCounts[k] != want {
@@ -56,24 +56,42 @@ func TestCatalogCompletenessAndIsolation(t *testing.T) {
 		t.Fatalf("expected 3 difficulty zones, got %d", len(zones))
 	}
 	counters := cat["counter_ids"].(map[string]any)
-	if len(counters["items_bought"].([]any)) != 477 {
-		t.Fatalf("expected 477 known items_bought IDs, got %d", len(counters["items_bought"].([]any)))
+	if len(counters["items_bought"].([]any)) != 689 {
+		t.Fatalf("expected 689 known items_bought IDs, got %d", len(counters["items_bought"].([]any)))
 	}
-	if len(counters["killed_enemies"].([]any)) != 44 {
-		t.Fatalf("expected 44 known killed_enemies IDs, got %d", len(counters["killed_enemies"].([]any)))
+	if len(counters["killed_enemies"].([]any)) != 137 {
+		t.Fatalf("expected 137 known killed_enemies IDs, got %d", len(counters["killed_enemies"].([]any)))
 	}
-	if len(counters["killed_by_enemies"].([]any)) != 13 {
-		t.Fatalf("expected 13 known killed_by_enemies IDs, got %d", len(counters["killed_by_enemies"].([]any)))
+	if len(counters["killed_by_enemies"].([]any)) != 137 {
+		t.Fatalf("expected 137 known killed_by_enemies IDs, got %d", len(counters["killed_by_enemies"].([]any)))
+	}
+	names := cat["names"].(map[string]any)
+	if names["2999934837"] != "Well-Rounded" {
+		t.Fatalf("expected 2999934837 -> Well-Rounded, got %#v", names["2999934837"])
+	}
+	if names["620340100"] != "Nightmare" {
+		t.Fatalf("expected 620340100 -> Nightmare, got %#v", names["620340100"])
+	}
+	if names["719690340"] != "Acid" {
+		t.Fatalf("expected 719690340 -> Acid, got %#v", names["719690340"])
+	}
+	zoneNames := cat["zone_names"].(map[string]any)
+	if zoneNames["0"] != "Crash Zone" || zoneNames["1"] != "The Abyss" || zoneNames["2"] != "The Jungle" {
+		t.Fatalf("unexpected zone_names: %#v", zoneNames)
 	}
 	// Dirty-memory reuse / isolation test: mutating returned catalog must not corrupt subsequent calls.
 	chars[0] = "corrupted"
 	cat["character_names"].(map[string]any)["2999934837"] = "corrupted"
+	names["620340100"] = "corrupted"
 	fresh := Catalog()
 	if fresh["difficulty_characters"].([]any)[0] != "character_well_rounded" {
 		t.Fatal("catalog difficulty_characters was mutated across calls")
 	}
-	if fresh["character_names"].(map[string]any)["2999934837"] != "character_well_rounded" {
+	if fresh["character_names"].(map[string]any)["2999934837"] != "Well-Rounded" {
 		t.Fatal("catalog character_names was mutated across calls")
+	}
+	if fresh["names"].(map[string]any)["620340100"] != "Nightmare" {
+		t.Fatal("catalog names was mutated across calls")
 	}
 }
 
@@ -139,7 +157,7 @@ func TestCollectionBoundariesAndInterleavedEdits(t *testing.T) {
 		t.Fatalf("expected 1 character after 0 -> 1, got %#v", sumOne["counts"])
 	}
 
-	// 2. Capacity boundary: N -> MAX (all 265 known items) and MAX + 1 (custom item ID)
+	// 2. Capacity boundary: N -> MAX (all 294 known items) and MAX + 1 (custom item ID)
 	cat := Catalog()
 	maxItems := cat["collections"].(map[string]any)["items_unlocked"].([]any)
 	atMax, err := Apply(stepOne, map[string]any{
@@ -152,8 +170,8 @@ func TestCollectionBoundariesAndInterleavedEdits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sumMax["counts"].(map[string]any)["items_unlocked"] != 265 {
-		t.Fatalf("expected 265 items at MAX, got %#v", sumMax["counts"])
+	if sumMax["counts"].(map[string]any)["items_unlocked"] != 294 {
+		t.Fatalf("expected 294 items at MAX, got %#v", sumMax["counts"])
 	}
 	maxPlusOne := append(append([]any{}, maxItems...), float64(999999999))
 	atMaxPlusOne, err := Apply(atMax, map[string]any{
@@ -166,8 +184,8 @@ func TestCollectionBoundariesAndInterleavedEdits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sumMaxPlusOne["counts"].(map[string]any)["items_unlocked"] != 266 {
-		t.Fatalf("expected 266 items at MAX+1, got %#v", sumMaxPlusOne["counts"])
+	if sumMaxPlusOne["counts"].(map[string]any)["items_unlocked"] != 295 {
+		t.Fatalf("expected 295 items at MAX+1, got %#v", sumMaxPlusOne["counts"])
 	}
 }
 
