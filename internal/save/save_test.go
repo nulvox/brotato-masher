@@ -55,6 +55,10 @@ func TestCatalogCompletenessAndIsolation(t *testing.T) {
 	if len(zones) != 3 {
 		t.Fatalf("expected 3 difficulty zones, got %d", len(zones))
 	}
+	weaponTiers := cat["weapon_tiers"].(map[string]any)
+	if len(weaponTiers) != 95 {
+		t.Fatalf("expected 95 weapon_tiers entries, got %d", len(weaponTiers))
+	}
 	counters := cat["counter_ids"].(map[string]any)
 	if len(counters["items_bought"].([]any)) != 689 {
 		t.Fatalf("expected 689 known items_bought IDs, got %d", len(counters["items_bought"].([]any)))
