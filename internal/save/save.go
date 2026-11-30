@@ -15,10 +15,15 @@ var collections = []string{
 }
 
 var stats = []string{
-	"chal_hourglass_quit_wave", "enemies_killed", "enemies_killed_far_away",
-	"evil_mob_killed", "evil_mob_killed_by", "fruit_eaten_full_hp",
-	"is_unlock_all_save", "materials_collected", "run_started", "run_won",
-	"steps_taken", "trees_killed",
+	"chal_hourglass_quit_wave", "dig_sites_dug_up", "enemies_killed",
+	"enemies_killed_far_away", "evil_mob_killed", "evil_mob_killed_by",
+	"fruit_eaten_full_hp", "is_unlock_all_save", "materials_collected",
+	"run_started", "run_won", "steps_taken", "trees_killed",
+	"whip_jungle_kills",
+}
+
+var topLevelArrays = []string{
+	"read_announcements", "deactivated_update_data", "inactive_mods",
 }
 
 func Parse(raw []byte) (map[string]any, error) {
@@ -45,6 +50,13 @@ func Parse(raw []byte) (map[string]any, error) {
 	if _, ok := doc["read_announcements"].([]any); !ok {
 		return nil, errors.New("invalid save: read_announcements must be an array")
 	}
+	for _, key := range []string{"deactivated_update_data", "inactive_mods"} {
+		if value, present := doc[key]; present {
+			if _, ok := value.([]any); !ok {
+				return nil, fmt.Errorf("invalid save: %s must be an array", key)
+			}
+		}
+	}
 	if _, ok := doc["difficulties_unlocked"].([]any); !ok {
 		return nil, errors.New("invalid save: difficulties_unlocked must be an array")
 	}
@@ -54,6 +66,11 @@ func Parse(raw []byte) (map[string]any, error) {
 	data, ok := doc["data"].(map[string]any)
 	if !ok || data == nil {
 		return nil, errors.New("invalid save: data must be an object")
+	}
+	if value, present := data["trophy_hunter_species"]; present {
+		if _, ok := value.([]any); !ok {
+			return nil, errors.New("invalid save: data.trophy_hunter_species must be an array")
+		}
 	}
 	for _, key := range stats {
 		if value, present := data[key]; present {
@@ -84,19 +101,23 @@ func Summary(raw []byte) (map[string]any, error) {
 		return nil, err
 	}
 	counts := map[string]any{}
+	knownCounts := map[string]any{}
 	for _, key := range collections {
 		counts[key] = len(doc[key].([]any))
+		knownCounts[key] = len(knownCollections[key])
 	}
 	return map[string]any{
-		"version": 3,
-		"counts":  counts,
-		"stats":   statValues(doc),
+		"version":      3,
+		"counts":       counts,
+		"known_counts": knownCounts,
+		"stats":        statValues(doc),
 		"counters": map[string]any{
 			"items_bought":      len(doc["items_bought"].(map[string]any)),
 			"killed_enemies":    len(doc["killed_enemies"].(map[string]any)),
 			"killed_by_enemies": len(doc["killed_by_enemies"].(map[string]any)),
 		},
 		"difficulties": len(doc["difficulties_unlocked"].([]any)),
+		"catalog":      Catalog(),
 	}, nil
 }
 
@@ -106,6 +127,10 @@ func statValues(doc map[string]any) map[string]any {
 	for _, key := range stats {
 		if value, ok := data[key]; ok {
 			out[key] = value
+		} else if key == "chal_hourglass_quit_wave" {
+			out[key] = false
+		} else {
+			out[key] = float64(0)
 		}
 	}
 	return out
@@ -126,11 +151,19 @@ func Apply(raw []byte, edits map[string]any) ([]byte, error) {
 			doc[key] = ids
 		}
 	}
-	if value, present := edits["read_announcements"]; present {
-		if _, ok := value.([]any); !ok {
-			return nil, errors.New("read_announcements must be an array")
+	for _, key := range topLevelArrays {
+		if value, present := edits[key]; present {
+			if _, ok := value.([]any); !ok {
+				return nil, fmt.Errorf("%s must be an array", key)
+			}
+			doc[key] = value
 		}
-		doc["read_announcements"] = value
+	}
+	if value, present := edits["trophy_hunter_species"]; present {
+		if _, ok := value.([]any); !ok {
+			return nil, errors.New("trophy_hunter_species must be an array")
+		}
+		doc["data"].(map[string]any)["trophy_hunter_species"] = value
 	}
 	if value, present := edits["stats"]; present {
 		statEdits, ok := value.(map[string]any)

@@ -15,12 +15,18 @@
     <p id="status" class="status" role="status">No save loaded.</p>
   </section>
   <section id="editor" class="card hidden" aria-labelledby="edit-title">
-    <div class="section-heading"><div><h2 id="edit-title">2. Edit in memory</h2><p id="summary"></p></div><button id="reset" class="secondary" type="button">Reset edits</button></div>
+    <div class="section-heading"><div><h2 id="edit-title">2. Edit in memory</h2><p id="summary"></p></div><div class="toolbar"><button id="unlock-all" type="button">Unlock all known</button><button id="reset" class="secondary" type="button">Reset edits</button></div></div>
     <div id="collections" class="grid"></div>
     <h3>Lifetime statistics</h3><div id="stats" class="stats"></div>
-    <h3>Purchase and enemy counters</h3><div id="counters" class="counter-grid"></div>
-    <h3>Difficulty progress</h3><p class="muted">Edit selected and maximum selectable difficulty per character and zone. Existing beaten-wave records are shown for reference.</p><div class="table-wrap"><table><thead><tr><th>Character</th><th>Zone</th><th>Selected</th><th>Max selectable</th><th>Beaten wave</th><th>Endless wave</th></tr></thead><tbody id="difficulties"></tbody></table></div>
-    <h3>Read announcements</h3><label class="wide-field"><span>JSON array</span><textarea id="announcements" rows="3" aria-label="Read announcements JSON"></textarea></label>
+    <div class="subsection-heading"><h3>Purchase and enemy counters</h3><button id="populate-counters" class="secondary" type="button">Add missing known counter IDs</button></div><div id="counters" class="counter-grid"></div>
+    <div class="subsection-heading"><h3>Difficulty progress</h3><div class="toolbar"><button id="populate-difficulties" class="secondary" type="button">Add missing characters &amp; zones (74×3)</button><button id="max-difficulties" class="secondary" type="button">Unlock max selectable (5) for all</button></div></div><p class="muted">Edit selected, maximum selectable, beaten difficulty/wave, and endless difficulty/wave per character and zone. Detailed run modifiers are preserved.</p><div class="table-wrap"><table><thead><tr><th>Character</th><th>Zone</th><th>Selected</th><th>Max selectable</th><th>Beaten diff</th><th>Beaten wave</th><th>Endless diff</th><th>Endless wave</th></tr></thead><tbody id="difficulties"></tbody></table></div>
+    <h3>Announcements, mods, and species arrays</h3>
+    <div class="counter-grid">
+      <label class="wide-field"><span>Read announcements (JSON array)</span><textarea id="announcements" rows="3" aria-label="Read announcements JSON"></textarea></label>
+      <label class="wide-field"><span>Deactivated update data (JSON array)</span><textarea id="deactivated-update-data" rows="3" aria-label="Deactivated update data JSON"></textarea></label>
+      <label class="wide-field"><span>Inactive mods (JSON array)</span><textarea id="inactive-mods" rows="3" aria-label="Inactive mods JSON"></textarea></label>
+      <label class="wide-field"><span>Trophy hunter species (JSON array)</span><textarea id="trophy-hunter-species" rows="3" aria-label="Trophy hunter species JSON"></textarea></label>
+    </div>
     <div class="actions"><button id="download" type="button">Download edited save</button><p>Always keep a backup. The original file is never overwritten.</p></div>
   </section>
   <section class="card help"><h2>Using the file</h2><p>Close Brotato before replacing its save. On Linux, the Steam save is usually under <code>~/.local/share/Brotato/&lt;Steam ID&gt;/</code>. This editor only downloads a new JSON file.</p></section>

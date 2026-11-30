@@ -51,9 +51,13 @@ func apply(this js.Value, args []js.Value) any {
 	return result(true, string(output))
 }
 
+func catalog(this js.Value, args []js.Value) any {
+	return result(true, save.Catalog())
+}
+
 func main() {
 	js.Global().Set("brotatoWasm", map[string]any{
-		"validate": js.FuncOf(validate), "summary": js.FuncOf(summary), "apply": js.FuncOf(apply),
+		"validate": js.FuncOf(validate), "summary": js.FuncOf(summary), "apply": js.FuncOf(apply), "catalog": js.FuncOf(catalog),
 	})
 	select {}
 }
