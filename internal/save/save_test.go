@@ -55,6 +55,10 @@ func TestCatalogCompletenessAndIsolation(t *testing.T) {
 	if len(zones) != 3 {
 		t.Fatalf("expected 3 difficulty zones, got %d", len(zones))
 	}
+	weaponTiers := cat["weapon_tiers"].(map[string]any)
+	if len(weaponTiers) != 95 {
+		t.Fatalf("expected 95 weapon_tiers entries, got %d", len(weaponTiers))
+	}
 	counters := cat["counter_ids"].(map[string]any)
 	if len(counters["items_bought"].([]any)) != 689 {
 		t.Fatalf("expected 689 known items_bought IDs, got %d", len(counters["items_bought"].([]any)))
@@ -79,10 +83,43 @@ func TestCatalogCompletenessAndIsolation(t *testing.T) {
 	if zoneNames["0"] != "Crash Zone" || zoneNames["1"] != "The Abyss" || zoneNames["2"] != "The Jungle" {
 		t.Fatalf("unexpected zone_names: %#v", zoneNames)
 	}
+	langs := cat["languages"].([]any)
+	if len(langs) != 13 {
+		t.Fatalf("expected 13 supported languages, got %d", len(langs))
+	}
+	localizations := cat["localizations"].(map[string]any)
+	if len(localizations) != 13 {
+		t.Fatalf("expected 13 localizations, got %d", len(localizations))
+	}
+	for _, code := range []string{"en", "fr", "de", "es", "it", "pt", "pl", "ru", "tr", "ja", "ko", "zh", "zh_TW"} {
+		loc, ok := localizations[code].(map[string]any)
+		if !ok {
+			t.Fatalf("missing localization for %s", code)
+		}
+		locNames := loc["names"].(map[string]any)
+		if len(locNames) != 1330 {
+			t.Fatalf("expected 1330 localized names for %s, got %d", code, len(locNames))
+		}
+		locZones := loc["zone_names"].(map[string]any)
+		if len(locZones) != 3 {
+			t.Fatalf("expected 3 localized zone names for %s, got %d", code, len(locZones))
+		}
+		locChars := loc["character_display_names"].(map[string]any)
+		if len(locChars) != 74 {
+			t.Fatalf("expected 74 localized character display names for %s, got %d", code, len(locChars))
+		}
+	}
+	if localizations["de"].(map[string]any)["names"].(map[string]any)["620340100"] != "Albtraum" {
+		t.Fatalf("expected German Nightmare -> Albtraum, got %#v", localizations["de"].(map[string]any)["names"].(map[string]any)["620340100"])
+	}
+	if localizations["ja"].(map[string]any)["names"].(map[string]any)["2999934837"] != "丸々ポテト" {
+		t.Fatalf("expected Japanese Well-Rounded -> 丸々ポテト, got %#v", localizations["ja"].(map[string]any)["names"].(map[string]any)["2999934837"])
+	}
 	// Dirty-memory reuse / isolation test: mutating returned catalog must not corrupt subsequent calls.
 	chars[0] = "corrupted"
 	cat["character_names"].(map[string]any)["2999934837"] = "corrupted"
 	names["620340100"] = "corrupted"
+	localizations["de"].(map[string]any)["names"].(map[string]any)["620340100"] = "corrupted"
 	fresh := Catalog()
 	if fresh["difficulty_characters"].([]any)[0] != "character_well_rounded" {
 		t.Fatal("catalog difficulty_characters was mutated across calls")
@@ -92,6 +129,9 @@ func TestCatalogCompletenessAndIsolation(t *testing.T) {
 	}
 	if fresh["names"].(map[string]any)["620340100"] != "Nightmare" {
 		t.Fatal("catalog names was mutated across calls")
+	}
+	if fresh["localizations"].(map[string]any)["de"].(map[string]any)["names"].(map[string]any)["620340100"] != "Albtraum" {
+		t.Fatal("catalog localizations was mutated across calls")
 	}
 }
 
