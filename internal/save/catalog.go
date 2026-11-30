@@ -3175,6 +3175,33 @@ func Catalog() map[string]any {
 	for i, a := range knownAnnouncements {
 		announcements[i] = a
 	}
+	languages := make([]any, len(supportedLanguages))
+	for i, l := range supportedLanguages {
+		languages[i] = map[string]any{
+			"code":  l["code"],
+			"label": l["label"],
+		}
+	}
+	localizations := make(map[string]any, len(localizedNames))
+	for code, locNames := range localizedNames {
+		nCopy := make(map[string]any, len(locNames))
+		for k, v := range locNames {
+			nCopy[k] = v
+		}
+		zCopy := make(map[string]any, len(localizedZoneNames[code]))
+		for k, v := range localizedZoneNames[code] {
+			zCopy[k] = v
+		}
+		cCopy := make(map[string]any, len(localizedCharacterDisplayNames[code]))
+		for k, v := range localizedCharacterDisplayNames[code] {
+			cCopy[k] = v
+		}
+		localizations[code] = map[string]any{
+			"names":                   nCopy,
+			"zone_names":              zCopy,
+			"character_display_names": cCopy,
+		}
+	}
 	return map[string]any{
 		"collections":             colCopy,
 		"names":                   names,
@@ -3182,6 +3209,8 @@ func Catalog() map[string]any {
 		"zone_names":              zoneNames,
 		"character_names":         charNames,
 		"character_display_names": charDisplay,
+		"languages":               languages,
+		"localizations":           localizations,
 		"difficulty_characters":   chars,
 		"difficulty_zones":        zones,
 		"counter_ids":             counters,

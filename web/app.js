@@ -1,5 +1,5 @@
 (() => {
-  const state = { raw: null, original: null, summary: null, difficulties: [] };
+  const state = { raw: null, original: null, summary: null, difficulties: [], lang: 'en' };
   const $ = (id) => document.getElementById(id);
   const labels = { characters_unlocked: 'Characters', consumables_unlocked: 'Consumables', items_unlocked: 'Items', upgrades_unlocked: 'Upgrades', weapons_unlocked: 'Weapons', zones_unlocked: 'Zones', challenges_completed: 'Completed challenges' };
   const statLabels = { chal_hourglass_quit_wave: 'Hourglass quits', dig_sites_dug_up: 'Dig sites dug up', enemies_killed: 'Enemies killed', enemies_killed_far_away: 'Enemies killed far away', evil_mob_killed: 'Evil mobs killed', evil_mob_killed_by: 'Evil mobs killed by', fruit_eaten_full_hp: 'Fruit eaten at full HP', is_unlock_all_save: 'Unlock-all flag', materials_collected: 'Materials collected', run_started: 'Runs started', run_won: 'Runs won', steps_taken: 'Steps taken', trees_killed: 'Trees killed', whip_jungle_kills: 'Whip jungle kills' };
@@ -12,10 +12,19 @@
   async function startWasm() { const go = new Go(); const result = await WebAssembly.instantiateStreaming(fetch('brotato.wasm'), go.importObject); go.run(result.instance); }
   ready = startWasm().catch(() => status('The WASM editor could not load. Run the build script and serve the web directory.', true));
 
-  function renderDifficulties() {
+  function localeCatalog() {
     const catalog = state.summary?.value?.catalog || {};
-    const charDisplay = catalog.character_display_names || {};
-    const zoneNames = catalog.zone_names || {};
+    const loc = catalog.localizations?.[state.lang] || {};
+    return {
+      names: loc.names || catalog.names || {},
+      zoneNames: loc.zone_names || catalog.zone_names || {},
+      charDisplay: loc.character_display_names || catalog.character_display_names || {},
+      rawIds: catalog.internal_ids || {},
+    };
+  }
+
+  function renderDifficulties() {
+    const { charDisplay, zoneNames } = localeCatalog();
     $('difficulties').innerHTML = state.difficulties.flatMap((character, ci) => character.zones_difficulty_info.map((zone, zi) => {
       const cName = charDisplay[character.character_id] ? `${charDisplay[character.character_id]} (${character.character_id})` : character.character_id;
       const zName = zoneNames[String(zone.zone_id)] ? `${zone.zone_id} — ${zoneNames[String(zone.zone_id)]}` : zone.zone_id;
@@ -59,11 +68,32 @@
   }
 
   function renderCounterPreview(key, obj) {
-    const catalog = state.summary?.value?.catalog || {};
-    const names = catalog.names || {};
+    const { names } = localeCatalog();
     const entries = Object.entries(obj || {});
     if (!entries.length) return 'No entries';
     return entries.map(([id, count]) => `${names[id] ? `${names[id]} (${id})` : id}: ${count}`).join(' · ');
+  }
+
+  function renderCollections(doc, checkedOverride = null) {
+    const catalog = state.summary?.value?.catalog || {};
+    const { names, zoneNames, rawIds } = localeCatalog();
+    $('collections').innerHTML = Object.keys(labels).map(key => {
+      const checkedSet = checkedOverride?.[key] || new Set(doc[key]);
+      const knownIds = catalog?.collections?.[key] || [];
+      const labelFor = (id) => key === 'zones_unlocked' ? zoneNames[String(id)] : names[String(id)];
+      const allIds = [...new Set([...doc[key], ...knownIds])].sort((a, b) => {
+        if (key === 'zones_unlocked') return a - b;
+        const na = labelFor(a) || String(a), nb = labelFor(b) || String(b);
+        return na.localeCompare(nb, state.lang.replace('_', '-'), { numeric: true }) || (a - b);
+      });
+      return `<div class="collection"><h3>${labels[key]}</h3><p>${checkedSet.size} / ${allIds.length} unlocked — toggle entries or select all known IDs</p><button type="button" data-action="all" data-key="${key}">Select all (${allIds.length})</button> <button type="button" class="secondary" data-action="none" data-key="${key}">Clear</button><div class="ids">${allIds.map((id, i) => {
+        const name = labelFor(id);
+        const internal = rawIds[String(id)];
+        const text = name ? `${name} (${id})` : String(id);
+        const title = [name, internal, id].filter(Boolean).join(' · ');
+        return `<label title="${title}"><input type="checkbox" data-collection="${key}" data-id="${id}" data-index="${i}" ${checkedSet.has(id) ? 'checked' : ''}> ${text}</label>`;
+      }).join('')}</div></div>`;
+    }).join('');
   }
 
   function populateKnownCounters() {
@@ -85,27 +115,8 @@
     state.difficulties = JSON.parse(JSON.stringify(doc.difficulties_unlocked));
     const totalLoaded = Object.values(counts).reduce((a, b) => a + b, 0);
     const totalKnown = Object.values(info.known_counts || {}).reduce((a, b) => a + b, 0);
-    const names = catalog?.names || {};
-    const rawIds = catalog?.internal_ids || {};
-    const zoneNames = catalog?.zone_names || {};
     $('summary').textContent = `Save version ${info.version} · ${totalLoaded} loaded / ${totalKnown} known unlock & challenge entries · ${info.difficulties} character difficulty records`;
-    $('collections').innerHTML = Object.keys(labels).map(key => {
-      const loadedSet = new Set(doc[key]);
-      const knownIds = catalog?.collections?.[key] || [];
-      const labelFor = (id) => key === 'zones_unlocked' ? zoneNames[String(id)] : names[String(id)];
-      const allIds = [...new Set([...doc[key], ...knownIds])].sort((a, b) => {
-        if (key === 'zones_unlocked') return a - b;
-        const na = labelFor(a) || String(a), nb = labelFor(b) || String(b);
-        return na.localeCompare(nb, undefined, { numeric: true }) || (a - b);
-      });
-      return `<div class="collection"><h3>${labels[key]}</h3><p>${loadedSet.size} / ${allIds.length} unlocked — toggle entries or select all known IDs</p><button type="button" data-action="all" data-key="${key}">Select all (${allIds.length})</button> <button type="button" class="secondary" data-action="none" data-key="${key}">Clear</button><div class="ids">${allIds.map((id, i) => {
-        const name = labelFor(id);
-        const internal = rawIds[String(id)];
-        const text = name ? `${name} (${id})` : String(id);
-        const title = [name, internal, id].filter(Boolean).join(' · ');
-        return `<label title="${title}"><input type="checkbox" data-collection="${key}" data-id="${id}" data-index="${i}" ${loadedSet.has(id) ? 'checked' : ''}> ${text}</label>`;
-      }).join('')}</div></div>`;
-    }).join('');
+    renderCollections(doc);
     $('stats').innerHTML = Object.entries(info.stats).map(([key, value]) => typeof value === 'boolean'
       ? `<label class="stat"><span>${statLabels[key] || key}</span><input type="checkbox" data-stat="${key}" ${value ? 'checked' : ''}></label>`
       : `<label class="stat"><span>${statLabels[key] || key}</span><input type="number" min="0" step="1" value="${value}" data-stat="${key}"></label>`).join('');
@@ -143,6 +154,24 @@
     return output;
   }
 
+  $('language').addEventListener('change', e => {
+    state.lang = e.target.value;
+    if (!state.raw) return;
+    const doc = JSON.parse(state.raw), checkedOverride = {};
+    for (const key of Object.keys(labels)) {
+      checkedOverride[key] = new Set([...document.querySelectorAll(`[data-collection="${key}"]`)].filter(x => x.checked).map(x => Number(x.dataset.id)));
+    }
+    renderCollections(doc, checkedOverride);
+    syncDifficultiesFromDOM();
+    renderDifficulties();
+    for (const key of Object.keys(counterLabels)) {
+      const field = document.querySelector(`[data-counter="${key}"]`);
+      const preview = document.querySelector(`[data-counter-preview="${key}"]`);
+      if (field && preview) {
+        try { preview.textContent = renderCounterPreview(key, JSON.parse(field.value || '{}')); } catch (_) {}
+      }
+    }
+  });
   $('save-file').addEventListener('change', e => e.target.files[0] && load(e.target.files[0]));
   $('drop-zone').addEventListener('dragover', e => e.preventDefault());
   $('drop-zone').addEventListener('drop', e => { e.preventDefault(); e.dataTransfer.files[0] && load(e.dataTransfer.files[0]); });
